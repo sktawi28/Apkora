@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apkora - منصة بناء وتحديث التطبيقات</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip Library for Zip Preview -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#4F46E5', // Indigo 600
+                        secondary: '#10B981', // Emerald 500
+                        dark: '#1F2937',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f3f4f6;
+        }
+        .phone-frame {
+            border: 14px solid #1f2937;
+            border-radius: 30px;
+            overflow: hidden;
+            position: relative;
+            background: white;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            transition: all 0.3s ease;
+        }
+        .phone-notch {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40%;
+            height: 20px;
+            background-color: #1f2937;
+            border-bottom-left-radius: 10px;
+            border-bottom-right-radius: 10px;
+            z-index: 10;
+        }
+        .terminal {
+            background-color: #1e1e1e;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            overflow-y: auto;
+        }
+        /* Custom scrollbar for terminal */
+        .terminal::-webkit-scrollbar {
+            width: 8px;
+        }
+        .terminal::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        .terminal::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 4px;
+        }
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3498db;
+            width: 20px;
+            height: 20px;
+            -webkit-animation: spin 2s linear infinite; /* Safari */
+            animation: spin 2s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .step-active {
+            @apply border-primary text-primary;
+        }
+        .code-editor {
+            font-family: 'Courier New', Courier, monospace;
+            direction: ltr;
+            tab-size: 4;
+        }
+        .mode-btn-active {
+            @apply bg-primary text-white shadow-md;
+        }
+        .mode-btn-inactive {
+            @apply bg-white text-gray-600 hover:bg-gray-50;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center text-white font-bold text-xl">
+                    <i class="fa-brands fa-android"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-800 tracking-wide">Apkora <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full">BETA</span></h1>
+            </div>
+            <div class="hidden md:flex gap-6 font-medium">
+                <a href="#" class="text-primary hover:text-indigo-800 transition">الرئيسية</a>
+                <a href="#features" class="text-gray-600 hover:text-primary transition">المميزات</a>
+                <a href="#update" onclick="setMode('update')" class="text-gray-600 hover:text-primary transition">تحديث تطبيق</a>
+                <a href="#" class="text-gray-600 hover:text-primary transition">دعم فني</a>
+            </div>
+            <button class="bg-dark text-white px-5 py-2 rounded-lg hover:bg-gray-700 transition shadow-lg flex items-center gap-2">
+                <i class="fa-solid fa-user"></i> تسجيل دخول
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        
+        <!-- Hero Section -->
+        <div class="text-center mb-10">
+            <h2 class="text-3xl md:text-4xl font-bold mb-3 text-gray-900">منصة بناء وتحديث تطبيقات أندرويد</h2>
+            <p class="text-gray-600 max-w-2xl mx-auto text-lg">ارفع ملفات الويب وحولها إلى تطبيق، أو قم بتحديث تطبيقاتك الحالية بسهولة.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Column: Configuration Form -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Mode Switcher -->
+                <div class="flex p-1 bg-gray-200 rounded-xl mb-6">
+                    <button id="modeCreate" onclick="setMode('create')" class="flex-1 py-3 rounded-lg font-bold transition flex items-center justify-center gap-2 mode-btn-active">
+                        <i class="fa-solid fa-plus-circle"></i> إنشاء تطبيق جديد
+                    </button>
+                    <button id="modeUpdate" onclick="setMode('update')" class="flex-1 py-3 rounded-lg font-bold transition flex items-center justify-center gap-2 mode-btn-inactive">
+                        <i class="fa-solid fa-rotate"></i> تحديث تطبيق حالي
+                    </button>
+                </div>
+
+                <!-- Step 1: App Info (CREATE MODE) -->
+                <div id="step1Create" class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+                    <div class="flex items-center gap-3 mb-5 border-b pb-3">
+                        <span class="w-8 h-8 rounded-full bg-indigo-100 text-primary flex items-center justify-center font-bold">1</span>
+                        <h3 class="text-xl font-bold">معلومات التطبيق</h3>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">اسم التطبيق</label>
+                            <input type="text" id="appName" value="" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition" oninput="updatePreview()">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">اسم الحزمة (Package Name)</label>
+                            <input type="text" id="appPackage" placeholder="com.company.app" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition" dir="ltr">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">الإصدار (Version)</label>
+                            <input type="text" id="appVersion" value="1.0.0" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition" dir="ltr">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">لون السمة الرئيسي</label>
+                            <div class="flex gap-2">
+                                <input type="color" id="appColor" value="#4F46E5" class="h-10 w-14 p-1 rounded cursor-pointer border" onchange="updatePreview()">
+                                <input type="text" id="appColorText" value="#4F46E5" class="w-full px-4 py-2 border rounded-lg uppercase" readonly>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 1: Update Info (UPDATE MODE) -->
+                <div id="step1Update" class="hidden bg-white rounded-xl shadow-sm p-6 border border-gray-100 border-l-4 border-l-green-500">
+                    <div class="flex items-center gap-3 mb-5 border-b pb-3">
+                        <span class="w-8 h-8 rounded-full bg-green-100 text-green-600 flex items-center justify-center font-bold">1</span>
+                        <h3 class="text-xl font-bold">بيانات التحديث</h3>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">اختر التطبيق المراد تحديثه</label>
+                        <select id="updateAppSelect" onchange="loadAppForUpdate()" class="w-full px-4 py-3 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-green-500 outline-none">
+                            <option value="">-- اختر من تطبيقاتك السابقة --</option>
+                            <!-- Options will be populated via JS -->
+                        </select>
+                        <p id="noAppsMsg" class="text-xs text-red-500 mt-2 hidden">لم تقم ببناء أي تطبيقات بعد. قم بإنشاء تطبيق جديد أولاً.</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">الإصدار الجديد (تلقائي)</label>
+                            <input type="text" id="updateVersion" class="w-full px-4 py-2 border rounded-lg bg-gray-100 text-gray-600" readonly dir="ltr">
+                        </div>
+                        <div>
+                             <label class="block text-sm font-medium text-gray-700 mb-1">ملف التوقيع (Keystore)</label>
+                             <div class="relative">
+                                <input type="file" id="keystoreFile" class="hidden" onchange="document.getElementById('keystoreLabel').innerText = this.files[0].name">
+                                <label for="keystoreFile" class="flex items-center justify-between w-full px-4 py-2 border border-dashed border-gray-400 rounded-lg cursor-pointer hover:bg-gray-50 transition">
+                                    <span id="keystoreLabel" class="text-sm text-gray-500 truncate">رفع ملف .jks أو .keystore...</span>
+                                    <i class="fa-solid fa-key text-yellow-500"></i>
+                                </label>
+                             </div>
+                             <p class="text-[10px] text-gray-500 mt-1">ضروري لكي يقبل المتجر التحديث.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Customization & Upload (Shared) -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+                    <div class="flex items-center gap-3 mb-5 border-b pb-3">
+                        <span class="w-8 h-8 rounded-full bg-indigo-100 text-primary flex items-center justify-center font-bold">2</span>
+                        <h3 class="text-xl font-bold">الملفات والمحتوى الجديد</h3>
+                    </div>
+
+                    <!-- Only show Icon upload in create mode mostly, but allow in update too -->
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">أيقونة التطبيق (512x512)</label>
+                        <div class="flex items-center gap-4">
+                            <div class="w-20 h-20 bg-gray-100 rounded-xl border border-dashed border-gray-400 flex items-center justify-center overflow-hidden relative group">
+                                <img id="iconPreview" src="https://placehold.co/100x100?text=Icon" class="w-full h-full object-cover">
+                                <div class="absolute inset-0 bg-black bg-opacity-30 hidden group-hover:flex items-center justify-center text-white cursor-pointer">
+                                    <i class="fa-solid fa-pen"></i>
+                                </div>
+                                <input type="file" id="iconUpload" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleIconUpload(this)">
+                            </div>
+                            <div class="text-sm text-gray-500">
+                                <p>لتغيير الأيقونة في التحديث</p>
+                                <p class="text-xs text-gray-400">(اختياري)</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">مصدر المحتوى الجديد</label>
+                        
+                        <!-- Tabs -->
+                        <div class="flex gap-4 mb-4 border-b overflow-x-auto">
+                            <button id="tabZip" onclick="switchSourceTab('zip')" class="pb-2 border-b-2 border-primary font-bold text-primary transition focus:outline-none whitespace-nowrap">رفع ملف Zip</button>
+                            <button id="tabCode" onclick="switchSourceTab('code')" class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition focus:outline-none whitespace-nowrap">كود HTML مباشر</button>
+                            <button id="tabUrl" onclick="switchSourceTab('url')" class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition focus:outline-none whitespace-nowrap flex items-center gap-2"><i class="fa-solid fa-link"></i> رابط موقع (Web)</button>
+                        </div>
+
+                        <!-- Zip Upload Content -->
+                        <div id="contentZip">
+                            <div id="dropZone" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:bg-gray-50 transition cursor-pointer relative">
+                                <input type="file" id="zipUpload" accept=".zip" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+                                <i class="fa-solid fa-cloud-arrow-up text-4xl text-gray-400 mb-2"></i>
+                                <p class="font-medium text-gray-700">اسحب ملف Zip المحدث هنا</p>
+                                <p class="text-xs text-gray-500 mt-1">يجب أن يحتوي على ملف index.html في الجذر</p>
+                                <div id="fileInfo" class="hidden mt-3 text-sm text-green-600 font-semibold bg-green-50 py-1 px-3 rounded-full inline-block"></div>
+                            </div>
+                        </div>
+
+                        <!-- Direct HTML Code Content -->
+                        <div id="contentCode" class="hidden">
+                            <p class="text-xs text-gray-500 mb-2">اكتب كود HTML الجديد هنا:</p>
+                            <textarea id="htmlCode" class="w-full h-48 bg-gray-900 text-green-400 p-4 rounded-lg code-editor text-sm focus:ring-2 focus:ring-primary outline-none" placeholder="<!DOCTYPE html>..."></textarea>
+                            <div class="mt-2 text-right">
+                                <button onclick="insertSampleCode()" class="text-xs text-primary underline hover:text-indigo-800">إدراج كود تجريبي</button>
+                            </div>
+                        </div>
+
+                        <!-- Web URL Content -->
+                        <div id="contentUrl" class="hidden">
+                            <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">رابط الموقع الجديد (URL)</label>
+                                <div class="flex items-center gap-2">
+                                    <div class="flex-1 relative">
+                                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            <i class="fa-solid fa-globe text-gray-400"></i>
+                                        </div>
+                                        <input type="url" id="webUrl" placeholder="https://www.example.com" class="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary outline-none" dir="ltr">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Step 3: Permissions & Output -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+                    <div class="flex items-center gap-3 mb-5 border-b pb-3">
+                        <span class="w-8 h-8 rounded-full bg-indigo-100 text-primary flex items-center justify-center font-bold">3</span>
+                        <h3 class="text-xl font-bold">الإعدادات المتقدمة</h3>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">الصلاحيات المطلوبة</label>
+                        <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" checked disabled class="w-4 h-4 text-primary rounded">
+                                <span class="text-sm text-gray-700">الإنترنت (افتراضي)</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="w-4 h-4 text-primary rounded">
+                                <span class="text-sm text-gray-700">الكاميرا</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="w-4 h-4 text-primary rounded">
+                                <span class="text-sm text-gray-700">الموقع الجغرافي</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="w-4 h-4 text-primary rounded">
+                                <span class="text-sm text-gray-700">التخزين</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" class="w-4 h-4 text-primary rounded">
+                                <span class="text-sm text-gray-700">الإشعارات</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">نوع الإخراج</label>
+                            <select id="buildType" class="w-full px-4 py-2 border rounded-lg bg-white">
+                                <option value="apk">APK (للتثبيت المباشر)</option>
+                                <option value="aab">AAB (للنشر على Google Play)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">خيارات إضافية</label>
+                            <label class="flex items-center gap-2 cursor-pointer mt-2">
+                                <input type="checkbox" class="w-4 h-4 text-primary rounded">
+                                <span class="text-sm text-gray-700">توقيع التطبيق (Keystore افتراضي)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <button id="buildBtn" onclick="startBuildProcess()" class="w-full bg-primary hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg transform transition active:scale-95 text-lg flex justify-center items-center gap-3">
+                    <i class="fa-solid fa-hammer"></i> <span id="btnText">بناء التطبيق</span>
+                </button>
+
+            </div>
+
+            <!-- Right Column: Preview & Console -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Live Preview -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 flex flex-col items-center sticky top-24">
+                    <h3 class="text-lg font-bold mb-4 text-gray-700 self-start w-full flex justify-between">
+                        <span>معاينة حية</span>
+                        <span id="previewLabel" class="text-xs font-normal bg-blue-100 text-blue-800 px-2 py-1 rounded">Android 14</span>
+                    </h3>
+                    
+                    <!-- Phone Frame -->
+                    <div class="phone-frame w-64 h-[500px] border-gray-800 shadow-2xl relative">
+                        <div class="phone-notch"></div>
+                        
+                        <!-- Screen Content -->
+                        <div class="w-full h-full flex flex-col bg-white">
+                            <!-- Status Bar -->
+                            <div id="previewStatusBar" class="h-6 bg-primary w-full flex justify-end items-center px-2 gap-1 text-[10px] text-white pt-1">
+                                <i class="fa-solid fa-wifi"></i>
+                                <i class="fa-solid fa-battery-full"></i>
+                                <span>12:30</span>
+                            </div>
+                            
+                            <!-- 1. SPLASH SCREEN (Default View) -->
+                            <div id="splashScreen" class="flex-1 flex flex-col items-center justify-center p-6 bg-gray-50 relative overflow-hidden">
+                                <div id="previewAppBg" class="absolute inset-0 bg-primary opacity-5"></div>
+                                <img id="previewAppIcon" src="https://placehold.co/100x100?text=Icon" class="w-24 h-24 rounded-2xl shadow-lg mb-4 z-10 bg-white">
+                                <h4 id="previewAppName" class="font-bold text-xl text-gray-800 z-10 text-center">Apkora</h4>
+                                <!-- Loading Spinner for App Boot (Hidden by default) -->
+                                <div id="appBootLoader" class="hidden mt-8">
+                                    <div class="loader mx-auto"></div>
+                                    <p class="text-xs text-gray-500 mt-2">جاري التشغيل...</p>
+                                </div>
+                            </div>
+
+                            <!-- 2. RUNNING APP FRAME -->
+                            <iframe id="appFrame" class="hidden flex-1 w-full bg-white border-0" sandbox="allow-forms allow-modals allow-pointer-lock allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation"></iframe>
+                        </div>
+                    </div>
+                    
+                    <div id="previewStatusText" class="text-xs text-gray-400 mt-4 text-center">
+                        هذه معاينة تقريبية لشاشة البدء (Splash Screen)
+                    </div>
+                </div>
+
+                <!-- Console / Terminal -->
+                <div class="bg-gray-900 rounded-xl shadow-lg overflow-hidden border border-gray-700">
+                    <div class="bg-gray-800 px-4 py-2 flex items-center justify-between border-b border-gray-700">
+                        <span class="text-gray-300 text-xs font-mono">Server Build Logs</span>
+                        <div class="flex gap-1.5">
+                            <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        </div>
+                    </div>
+                    <div id="terminalOutput" class="terminal h-64 p-4 text-xs md:text-sm font-mono leading-relaxed" dir="ltr">
+                        <span class="text-gray-500">Waiting for job...</span>
+                    </div>
+                </div>
+
+                <!-- Download Area (Hidden initially) -->
+                <div id="downloadArea" class="hidden bg-green-50 border border-green-200 rounded-xl p-6 text-center animate-bounce-in">
+                    <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+                        <i class="fa-solid fa-check"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-green-800 mb-1" id="successTitle">تم التحويل بنجاح!</h3>
+                    <p class="text-sm text-green-700 mb-4" id="successDesc">التطبيق جاهز للتنزيل والتثبيت.</p>
+                    <div class="flex gap-3 justify-center">
+                        <button onclick="downloadFakeFile()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-bold shadow transition flex items-center gap-2">
+                            <i class="fa-solid fa-download"></i> <span id="downloadBtnText">تنزيل APK</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-gray-300 py-8 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p class="mb-2">© 2024 Apkora Platform. جميع الحقوق محفوظة.</p>
+        </div>
+    </footer>
+
+    <script>
+        // --- State Management ---
+        let currentMode = 'create'; // 'create' or 'update'
+        let appsHistory = []; // Stores created apps: { name, package, version, color, icon }
+
+        // --- UI Logic ---
+        
+        function setMode(mode) {
+            currentMode = mode;
+            const btnCreate = document.getElementById('modeCreate');
+            const btnUpdate = document.getElementById('modeUpdate');
+            const step1Create = document.getElementById('step1Create');
+            const step1Update = document.getElementById('step1Update');
+            const buildBtnText = document.getElementById('btnText');
+
+            if (mode === 'create') {
+                // Styling
+                btnCreate.classList.add('mode-btn-active');
+                btnCreate.classList.remove('mode-btn-inactive');
+                btnUpdate.classList.remove('mode-btn-active');
+                btnUpdate.classList.add('mode-btn-inactive');
+                
+                // Content
+                step1Create.classList.remove('hidden');
+                step1Update.classList.add('hidden');
+                buildBtnText.innerText = 'بناء التطبيق';
+                
+                // Reset Preview to Input Defaults
+                updatePreview();
+            } else {
+                // Styling
+                btnUpdate.classList.add('mode-btn-active');
+                btnUpdate.classList.remove('mode-btn-inactive');
+                btnCreate.classList.remove('mode-btn-active');
+                btnCreate.classList.add('mode-btn-inactive');
+                
+                // Content
+                step1Create.classList.add('hidden');
+                step1Update.classList.remove('hidden');
+                buildBtnText.innerText = 'إرسال التحديث';
+
+                // Populate App List
+                updateAppList();
+            }
+        }
+
+        function updateAppList() {
+            const select = document.getElementById('updateAppSelect');
+            const msg = document.getElementById('noAppsMsg');
+            select.innerHTML = '<option value="">-- اختر من تطبيقاتك السابقة --</option>';
+
+            if (appsHistory.length === 0) {
+                msg.classList.remove('hidden');
+                select.disabled = true;
+            } else {
+                msg.classList.add('hidden');
+                select.disabled = false;
+                appsHistory.forEach((app, index) => {
+                    const opt = document.createElement('option');
+                    opt.value = index;
+                    opt.text = `${app.name} (${app.package}) - v${app.version}`;
+                    select.add(opt);
+                });
+            }
+        }
+
+        function loadAppForUpdate() {
+            const index = document.getElementById('updateAppSelect').value;
+            if (index === "") return;
+
+            const app = appsHistory[index];
+            
+            // Auto-increment version
+            const verParts = app.version.split('.');
+            let newVer = app.version;
+            if (verParts.length === 3) {
+                verParts[2] = parseInt(verParts[2]) + 1;
+                newVer = verParts.join('.');
+            }
+            document.getElementById('updateVersion').value = newVer;
+
+            // Update Preview with existing app details
+            document.getElementById('previewAppName').innerText = app.name;
+            document.getElementById('previewStatusBar').style.backgroundColor = app.color;
+            document.getElementById('previewAppBg').style.backgroundColor = app.color;
+            // Note: Icon persistence is harder in pure JS frontend without Blob/URL storage, keeping default or current for now
+        }
+
+        function updatePreview() {
+            if (currentMode === 'update') return; // Don't overwrite update view with create inputs
+            const appName = document.getElementById('appName').value;
+            const appColor = document.getElementById('appColor').value;
+            
+            document.getElementById('previewAppName').innerText = appName || 'Apkora';
+            document.getElementById('previewStatusBar').style.backgroundColor = appColor;
+            document.getElementById('appColorText').value = appColor;
+            document.getElementById('previewAppBg').style.backgroundColor = appColor;
+        }
+
+        function handleIconUpload(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('iconPreview').src = e.target.result;
+                    document.getElementById('previewAppIcon').src = e.target.result;
+                }
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        let inputMode = 'zip';
+        function switchSourceTab(mode) {
+            inputMode = mode;
+            const tabZip = document.getElementById('tabZip');
+            const tabCode = document.getElementById('tabCode');
+            const tabUrl = document.getElementById('tabUrl');
+            
+            const contentZip = document.getElementById('contentZip');
+            const contentCode = document.getElementById('contentCode');
+            const contentUrl = document.getElementById('contentUrl');
+
+            const inactiveClass = ['border-transparent', 'text-gray-500'];
+            const activeClass = ['border-primary', 'font-bold', 'text-primary'];
+            
+            [tabZip, tabCode, tabUrl].forEach(tab => {
+                tab.classList.remove(...activeClass);
+                tab.classList.add(...inactiveClass);
+            });
+            [contentZip, contentCode, contentUrl].forEach(content => content.classList.add('hidden'));
+
+            if (mode === 'zip') {
+                tabZip.classList.remove(...inactiveClass);
+                tabZip.classList.add(...activeClass);
+                contentZip.classList.remove('hidden');
+            } else if (mode === 'code') {
+                tabCode.classList.remove(...inactiveClass);
+                tabCode.classList.add(...activeClass);
+                contentCode.classList.remove('hidden');
+            } else if (mode === 'url') {
+                tabUrl.classList.remove(...inactiveClass);
+                tabUrl.classList.add(...activeClass);
+                contentUrl.classList.remove('hidden');
+            }
+        }
+
+        function insertSampleCode() {
+            const sample = `<!DOCTYPE html>
+<html>
+<head>
+    <title>My App</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 40px 20px; background: #fff; }
+        h1 { color: #4F46E5; }
+        button { background: #4F46E5; color: white; border: none; padding: 10px 20px; border-radius: 5px; font-size: 16px; margin-top: 20px; cursor: pointer; }
+        button:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+    <h1>مرحباً بك في أندرويد!</h1>
+    <p>هذا إصدار محدث من التطبيق.</p>
+    <button onclick="alert('زر يعمل بشكل سليم!')">اضغط هنا</button>
+</body>
+</html>`;
+            document.getElementById('htmlCode').value = sample;
+        }
+
+        document.getElementById('zipUpload').addEventListener('change', function(e) {
+            const fileName = e.target.files[0]?.name;
+            const infoDiv = document.getElementById('fileInfo');
+            if(fileName) {
+                infoDiv.innerText = fileName;
+                infoDiv.classList.remove('hidden');
+            }
+        });
+
+        // --- Build Simulation Logic ---
+        
+        const terminal = document.getElementById('terminalOutput');
+        const buildBtn = document.getElementById('buildBtn');
+        const downloadArea = document.getElementById('downloadArea');
+        const splashScreen = document.getElementById('splashScreen');
+        const appFrame = document.getElementById('appFrame');
+        const appBootLoader = document.getElementById('appBootLoader');
+        const previewStatusText = document.getElementById('previewStatusText');
+        
+        let isBuilding = false;
+
+        function log(message, type = 'info') {
+            const div = document.createElement('div');
+            const timestamp = new Date().toLocaleTimeString('en-US', {hour12: false});
+            let color = 'text-green-400';
+            if (type === 'error') color = 'text-red-500';
+            if (type === 'warn') color = 'text-yellow-400';
+            if (type === 'process') color = 'text-blue-400';
+            div.innerHTML = `<span class="text-gray-500">[${timestamp}]</span> <span class="${color}">${message}</span>`;
+            terminal.appendChild(div);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        async function startBuildProcess() {
+            if (isBuilding) return;
+
+            // --- Validation ---
+            if (currentMode === 'update') {
+                 const index = document.getElementById('updateAppSelect').value;
+                 if(index === "") { alert("الرجاء اختيار تطبيق لتحديثه"); return; }
+                 
+                 const keystore = document.getElementById('keystoreFile').files[0];
+                 if(!keystore) { alert("يجب رفع ملف Keystore لتحديث التطبيق"); return; }
+            }
+
+            let zipFile = null;
+            let htmlContent = '';
+            let webUrl = '';
+
+            if (inputMode === 'zip') {
+                zipFile = document.getElementById('zipUpload').files[0];
+                if (!zipFile) { alert('الرجاء رفع ملف Zip أولاً'); return; }
+            } else if (inputMode === 'code') {
+                htmlContent = document.getElementById('htmlCode').value;
+                if (!htmlContent.trim()) { alert('الرجاء كتابة كود HTML في المحرر'); return; }
+            } else if (inputMode === 'url') {
+                webUrl = document.getElementById('webUrl').value;
+                if (!webUrl || !webUrl.startsWith('http')) { alert('الرجاء إدخال رابط صحيح'); return; }
+            }
+
+            // --- Start Process ---
+            isBuilding = true;
+            buildBtn.disabled = true;
+            buildBtn.innerHTML = '<div class="loader mr-2"></div> جاري المعالجة...';
+            buildBtn.classList.add('bg-gray-500');
+            buildBtn.classList.remove('bg-primary');
+            
+            downloadArea.classList.add('hidden');
+            terminal.innerHTML = ''; 
+            splashScreen.classList.remove('hidden');
+            appFrame.classList.add('hidden');
+            appBootLoader.classList.add('hidden');
+            previewStatusText.innerText = 'جاري تحضير بيئة البناء...';
+
+            const buildType = document.getElementById('buildType').value.toUpperCase();
+            
+            // Get Info depending on mode
+            let appName, appPkg, appVer, appColor;
+            
+            if (currentMode === 'create') {
+                appName = document.getElementById('appName').value || 'Apkora';
+                appPkg = document.getElementById('appPackage').value || 'com.example.app';
+                appVer = document.getElementById('appVersion').value || '1.0.0';
+                appColor = document.getElementById('appColor').value;
+            } else {
+                const index = document.getElementById('updateAppSelect').value;
+                const existingApp = appsHistory[index];
+                appName = existingApp.name;
+                appPkg = existingApp.package;
+                appVer = document.getElementById('updateVersion').value; // New version
+                appColor = existingApp.color;
+            }
+
+            try {
+                log(`Starting build process for ${appName} (v${appVer})...`, 'process');
+                await delay(1000);
+                
+                if(currentMode === 'update') {
+                    log('Verifying Keystore signature matches previous version...', 'warn');
+                    await delay(1500);
+                    log('Signature verified. Access granted.', 'info');
+                    log(`Incrementing version code to match v${appVer}...`);
+                    await delay(800);
+                }
+
+                if (inputMode === 'zip') {
+                    log('Processing resource files...', 'process');
+                    await delay(1200);
+                } else if (inputMode === 'code') {
+                    log('Generating HTML assets...');
+                    await delay(800);
+                } else if (inputMode === 'url') {
+                    log(`Configuring WebView for ${webUrl}...`);
+                    await delay(1000);
+                }
+                
+                log('Configuring Android Manifest...');
+                log(`Package: ${appPkg}`);
+                await delay(800);
+
+                appBootLoader.classList.remove('hidden');
+                previewStatusText.innerText = 'جاري بناء الحزمة...';
+
+                log('Compiling native sources...', 'warn');
+                await delay(2000);
+                
+                log(`Building ${buildType} ${currentMode === 'update' ? 'update' : 'release'} variant...`, 'process');
+                await delay(2500);
+                
+                log('Signing with keystore...');
+                await delay(1000);
+                
+                log('Launching Emulator...', 'process');
+                previewStatusText.innerText = 'تشغيل المحاكي...';
+                await delay(1500);
+
+                log(`BUILD SUCCESSFUL`, 'info');
+
+                // --- Save App to History (If Create Mode) ---
+                if (currentMode === 'create') {
+                    appsHistory.push({
+                        name: appName,
+                        package: appPkg,
+                        version: appVer,
+                        color: appColor
+                    });
+                    log('App profile saved for future updates.');
+                } else {
+                    // Update version in history
+                    const index = document.getElementById('updateAppSelect').value;
+                    appsHistory[index].version = appVer;
+                }
+
+                // Success UI
+                document.getElementById('successTitle').innerText = currentMode === 'create' ? 'تم إنشاء التطبيق!' : 'تم تحديث التطبيق!';
+                document.getElementById('successDesc').innerText = `الإصدار ${appVer} جاهز للتنزيل.`;
+                showDownload();
+                
+                await launchAppPreview(htmlContent, appName, zipFile, webUrl);
+
+            } catch (error) {
+                console.error(error);
+                log('Build Failed!', 'error');
+                previewStatusText.innerText = 'فشل البناء';
+                appBootLoader.classList.add('hidden');
+            } finally {
+                isBuilding = false;
+                buildBtn.disabled = false;
+                buildBtn.innerHTML = '<i class="fa-solid fa-hammer"></i> ' + (currentMode === 'create' ? 'بناء التطبيق' : 'إرسال التحديث');
+                buildBtn.classList.remove('bg-gray-500');
+                buildBtn.classList.add('bg-primary');
+            }
+        }
+
+        async function launchAppPreview(code, appName, zipFile, webUrl) {
+            appBootLoader.classList.add('hidden');
+            splashScreen.classList.add('hidden');
+            appFrame.classList.remove('hidden');
+            previewStatusText.innerText = 'التطبيق يعمل الآن';
+            previewStatusText.classList.add('text-green-600', 'font-bold');
+
+            appFrame.src = "about:blank";
+            const iframeDoc = appFrame.contentWindow.document;
+
+            if (inputMode === 'url') {
+                appFrame.src = webUrl;
+            } else {
+                iframeDoc.open();
+                if (inputMode === 'code') {
+                    iframeDoc.write(code);
+                } else {
+                    const zipContent = await getZipPreviewContent(zipFile);
+                    iframeDoc.write(zipContent);
+                }
+                iframeDoc.close();
+            }
+        }
+
+        async function getZipPreviewContent(zipFile) {
+            try {
+                if (!window.JSZip) return "<h1>Error: JSZip library not loaded.</h1>";
+                const zip = await JSZip.loadAsync(zipFile);
+                let indexFile = null;
+                let indexFileName = "";
+                zip.forEach((relativePath, file) => {
+                    if (relativePath.match(/^index\.html$/i)) {
+                        indexFile = file;
+                        indexFileName = relativePath;
+                    }
+                });
+                if (!indexFile) return "<h2 style='text-align:center'>No index.html found in Zip</h2>";
+
+                let html = await indexFile.async("string");
+                // (Optimized zip parsing logic same as before)
+                const promises = [];
+                zip.forEach((relativePath, file) => {
+                    if (relativePath === indexFileName || file.dir) return;
+                    const ext = relativePath.split('.').pop().toLowerCase();
+                    let mime = 'text/plain';
+                    if (['png','jpg','jpeg','gif','svg'].includes(ext)) mime = `image/${ext}`;
+                    else if (ext === 'css') mime = 'text/css';
+                    else if (ext === 'js') mime = 'application/javascript';
+                    
+                    const p = file.async("blob").then(blob => {
+                        const newBlob = new Blob([blob], {type: mime});
+                        const url = URL.createObjectURL(newBlob);
+                        const safePath = relativePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                        const regexAttr = new RegExp(`(href|src)=["'](./)?${safePath}["']`, 'gi');
+                        html = html.replace(regexAttr, (match, attr, prefix) => `${attr}="${url}"`);
+                    });
+                    promises.push(p);
+                });
+                await Promise.all(promises);
+                return html;
+            } catch (e) {
+                return `Error parsing zip: ${e.message}`;
+            }
+        }
+
+        function showDownload() {
+            downloadArea.classList.remove('hidden');
+            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
+
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function downloadFakeFile() {
+            const buildType = document.getElementById('buildType').value;
+            const appName = document.getElementById('appName').value.replace(/\s+/g, '_');
+            const filename = `${appName}.${buildType}`;
+            
+            const element = document.createElement('a');
+            element.setAttribute('href', 'data:application/vnd.android.package-archive;charset=utf-8,' + encodeURIComponent('Mock APK file content'));
+            element.setAttribute('download', filename);
+            element.style.display = 'none';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+        }
+
+        // Initialize
+        updatePreview();
+    </script>
+</body>
+</html>
